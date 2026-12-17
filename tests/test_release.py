@@ -11,6 +11,7 @@ from data.datasets import Case, make_splits
 from evaluation.metrics import binary_dice
 from evaluation.normalization import normalize_shape
 from models.sam3d_dino import XRayToVoxelDino
+from train import TrainingCases
 
 
 class CohortTests(unittest.TestCase):
@@ -59,6 +60,37 @@ class ShapeTests(unittest.TestCase):
         pred, truth = (normalize_shape(mask, np.eye(4)) for mask in (empty, target))
         self.assertEqual(binary_dice(pred, truth, epsilon=0), 0.0)
         self.assertGreater(binary_dice(pred, truth), 0.0)
+
+
+class TrainingInputTests(unittest.TestCase):
+    def test_lidc_reads_predicted_mask_separately_from_supervision(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            image = np.arange(16, dtype=np.float32).reshape(4, 4)
+            np.save(root / "xray.npy", image)
+            lobe = np.zeros((64, 64, 64), dtype=np.uint8)
+            lung_union = lobe.copy()
+            lung_union[:8, 0, 0] = 1
+            np.savez_compressed(root / "voxels3d.npz", lung_upper_lobe_left=lobe, lung_union=lung_union)
+            case = Case("lidc", "case", root, {}, ("lung_upper_lobe_left",))
+            prediction = root / "predicted" / case.case_id
+            prediction.mkdir(parents=True)
+            np.savez_compressed(prediction / "mask2d.npz", lung=np.ones_like(image))
+            dataset = TrainingCases([case], {"lidc": prediction.parent}, use_masks=True)
+            sample = dataset[0]
+            self.assertTrue(torch.equal(sample["mask"], torch.ones(1, 384, 384)))
+            self.assertEqual(sample["target"].sum().item(), 8)
+
+    def test_lidc_missing_predicted_mask_is_not_required_for_image_only_training(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            image = np.arange(16, dtype=np.float32).reshape(4, 4)
+            np.save(root / "xray.npy", image)
+            np.savez_compressed(root / "voxels3d.npz", lung_upper_lobe_left=np.ones((64, 64, 64), dtype=np.uint8))
+            case = Case("lidc", "case", root, {}, ("lung_upper_lobe_left",))
+            with self.assertRaisesRegex(ValueError, "--lidc-masks"):
+                TrainingCases([case], {"lidc": None}, use_masks=True)[0]
+            self.assertNotIn("mask", TrainingCases([case], {"lidc": None}, use_masks=False)[0])
 
 
 class ArchitectureTests(unittest.TestCase):

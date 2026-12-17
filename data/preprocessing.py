@@ -13,15 +13,25 @@ LUNG_LOBES = (
 PREDICTED_LUNG_KEY = "lung"
 
 
-def percentile_normalize(image: np.ndarray) -> np.ndarray:
+def percentile_normalize(image: np.ndarray, *, training: bool = False) -> np.ndarray:
     image = np.asarray(image, dtype=np.float32)
     if image.ndim != 2 or not image.size or not np.isfinite(image).all():
         raise ValueError("Expected a nonempty finite grayscale image")
     low, high = np.percentile(image, (1, 99))
     denominator = high - low
+    if training:
+        denominator += 1e-8
     if denominator == 0:
         return np.zeros_like(image)
     return np.clip((image - low) / denominator, 0, 1).astype(np.float32)
+
+
+def resize_normalized(image: np.ndarray, *, mask: bool = False) -> np.ndarray:
+    if image.shape == (384, 384):
+        return image.astype(np.float32, copy=False)
+    source = Image.fromarray((image * 255).round().astype(np.uint8))
+    method = Image.Resampling.NEAREST if mask else Image.Resampling.BILINEAR
+    return np.asarray(source.resize((384, 384), method), dtype=np.float32) / 255.0
 
 
 def load_radiograph(path: Path) -> np.ndarray:

@@ -25,9 +25,13 @@ class Case:
     def image_path(self) -> Path:
         return self.folder / ("drr_ap.npy" if self.source == "totalseg" else "xray.npy")
 
-    def target(self, *, published_evaluation: bool = False) -> np.ndarray:
+    def target(self, *, training: bool = False, published_evaluation: bool = False) -> np.ndarray:
         path = self.folder / "voxels3d.npz"
         keys = self.lobes
+        if training and self.source == "lidc":
+            with np.load(path, allow_pickle=False) as archive:
+                if "lung_union" in archive:
+                    keys = ("lung_union",)
         if published_evaluation and self.source == "totalseg":
             with np.load(path, allow_pickle=False) as archive:
                 keys = tuple(key for key in LUNG_LOBES if key in archive)
