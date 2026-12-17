@@ -1,0 +1,17 @@
+diff --git a/sam3d_objects/model/backbone/tdfy_dit/representations/mesh/flexicubes/flexicubes.py b/sam3d_objects/model/backbone/tdfy_dit/representations/mesh/flexicubes/flexicubes.py
+--- a/sam3d_objects/model/backbone/tdfy_dit/representations/mesh/flexicubes/flexicubes.py
++++ b/sam3d_objects/model/backbone/tdfy_dit/representations/mesh/flexicubes/flexicubes.py
+@@ -15,7 +15,12 @@
+ # limitations under the License.
+ import torch
+ from .tables import *
+-from kaolin.utils.testing import check_tensor
++
++
++def check_tensor(*args, **kwargs):
++    from kaolin.utils.testing import check_tensor as kaolin_check_tensor
++
++    return kaolin_check_tensor(*args, **kwargs)
+ 
+ __all__ = [
+     'FlexiCubes'

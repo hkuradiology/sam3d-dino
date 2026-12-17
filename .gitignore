@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+external/
+outputs/
+runs/
+*.dcm
+*.nii
+*.nii.gz
+*.npy
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+!checkpoints/meddino_synthetic.safetensors
+!checkpoints/dinov3_synthetic.safetensors
